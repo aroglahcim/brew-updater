@@ -72,6 +72,9 @@ There is no build step and no package manager.
 
 - `pinned` packages are filtered in the checker because `brew outdated` lists them
   while `brew upgrade` skips them.
+- The click target is resolved from `BREW_UPDATER_RUNNER_BIN`, `~/.local/bin`, then
+  the directory holding `brew`. That last candidate is what makes a tap install
+  work without the LaunchAgent env entry.
 - The runner writes a static `.command` script into the state directory and opens
   it with `open -a Terminal`. `osascript`/Apple Events is deliberately avoided: it
   needs the Automation permission, which cannot be granted non-interactively and
