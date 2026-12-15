@@ -319,6 +319,31 @@ else
 	pass 'stale lock removed'
 fi
 
+# 12. The click target falls back to the runner beside brew.
+print -r -- 'case: runner resolved beside brew'
+setup_case 'tap-runner'
+saved_home=$HOME
+export HOME="$CASE_DIR/home"
+mkdir -p "$HOME"
+unset BREW_UPDATER_RUNNER_BIN
+json_outdated 1 0 0 >"$FAKE_CONTROL/outdated_json"
+tap_runner=$BREW_UPDATER_BREW_BIN:h/brew-update-run
+print -r -- '#!/bin/zsh' >"$tap_runner"
+chmod +x "$tap_runner"
+rc=$(run_checker)
+expect_eq 'exit code is 0' "$rc" 0
+if grep -qF "$tap_runner" "$FAKE_CONTROL/notifier_calls"; then
+	pass 'click target is the runner beside brew'
+else
+	fail 'click target is the runner beside brew' "$(<"$FAKE_CONTROL/notifier_calls")"
+fi
+rm -f "$tap_runner"
+: >"$FAKE_CONTROL/notifier_calls"
+rc=$(run_checker)
+expect_eq 'missing runner fails the check' "$rc" 1
+expect_eq 'missing runner posts no notification' "$(<"$FAKE_CONTROL/notifier_calls")" ''
+export HOME=$saved_home
+
 # --- summary ----------------------------------------------------------------
 
 print -r -- ''

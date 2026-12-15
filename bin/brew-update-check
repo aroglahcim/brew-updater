@@ -39,7 +39,6 @@ readonly LOG_DIR=${BREW_UPDATER_LOG_DIR:-$HOME_DIR/Library/Logs/brew-updater}
 readonly LOG_FILE=$LOG_DIR/brew-updater.log
 readonly STATE_FILE=$STATE_DIR/notified-count
 readonly LOCK_FILE=${BREW_UPDATER_LOCK:-$STATE_DIR/lock.d}
-readonly RUNNER_PATH=${BREW_UPDATER_RUNNER_BIN:-$HOME_DIR/.local/bin/brew-update-run}
 
 # --- logging ----------------------------------------------------------------
 
@@ -121,6 +120,25 @@ resolve_notifier() {
 		fi
 	done
 	whence -p terminal-notifier 2>/dev/null
+}
+
+# Resolve the click target. A standalone install links the runner into
+# ~/.local/bin; a Homebrew tap links it into the same bin directory as brew, so
+# that directory is the next place to look. Both candidates are absolute, and
+# PATH is never consulted because launchd does not set it up like a login shell.
+resolve_runner() {
+	local brew_bin=$1 candidate
+	if [[ -n ${BREW_UPDATER_RUNNER_BIN:-} ]]; then
+		print -r -- "$BREW_UPDATER_RUNNER_BIN"
+		return 0
+	fi
+	for candidate in "$HOME_DIR/.local/bin/brew-update-run" "${brew_bin:h}/brew-update-run"; do
+		if [[ -x $candidate ]]; then
+			print -r -- "$candidate"
+			return 0
+		fi
+	done
+	return 1
 }
 
 # Quote a value as one POSIX shell word, safe for spaces and special characters.
@@ -239,7 +257,7 @@ remove_notification() {
 # letter, which avoids terminal-notifier's NSUserDefaults property-list parsing
 # misreading a leading quote.
 send_notification() {
-	local notifier=$1 count=$2
+	local notifier=$1 count=$2 runner=$3
 	local noun=updates
 	if (( count == 1 )); then
 		noun=update
@@ -249,7 +267,7 @@ send_notification() {
 		-message 'Click to run brew upgrade.' \
 		-subtitle 'Click opens Terminal and runs brew upgrade.' \
 		-group "$NOTIFICATION_GROUP" \
-		-execute "exec $(sh_quote "$RUNNER_PATH")"
+		-execute "exec $(sh_quote "$runner")"
 }
 
 # --- main -------------------------------------------------------------------
@@ -282,8 +300,11 @@ fi
 
 brew_bin=$(resolve_brew) || die 1 'brew not found'
 jq_bin=$(resolve_jq) || die 1 'jq not found'
+runner_bin=$(resolve_runner "$brew_bin") ||
+	die 1 'brew-update-run not found (set BREW_UPDATER_RUNNER_BIN)'
 log "using brew: $brew_bin"
 log "using jq: $jq_bin"
+log "using runner: $runner_bin"
 
 # Outdated detection matches what a plain `brew upgrade` acts on: formulae and
 # casks, no greedy cask handling, pinned items excluded.
@@ -354,7 +375,7 @@ if (( ! FORCE )) && [[ $previous_count == "$count" ]]; then
 	exit 0
 fi
 
-if send_notification "$notifier_bin" "$count"; then
+if send_notification "$notifier_bin" "$count" "$runner_bin"; then
 	log "notification delivered for $count outdated package(s)"
 else
 	typeset -i notify_rc=$?

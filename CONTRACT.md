@@ -64,6 +64,11 @@ installs will happen; dependencies may pull in more.
 - `-execute` holds `exec '<absolute runner path>'`. The leading `exec ` keeps the
   value's first character a letter, avoiding terminal-notifier's NSUserDefaults
   property-list parsing of a leading quote.
+- The runner path is resolved once per run: `BREW_UPDATER_RUNNER_BIN`, then
+  `$HOME/.local/bin/brew-update-run`, then the directory that holds `brew` (a tap
+  links both executables into the same bin directory). Finding no runner is a
+  check failure (exit `1`); the checker never posts a notification with a click
+  target that does not exist.
 - The click target never contains package names, message text, or anything derived
   from `brew` output.
 - When the count is zero, the checker calls `terminal-notifier -remove` with the
@@ -164,7 +169,7 @@ the real state. Defaults:
 | `BREW_UPDATER_BREW_BIN` | resolved: `/opt/homebrew/bin/brew`, `/usr/local/bin/brew`, then `PATH` |
 | `BREW_UPDATER_JQ_BIN` | `/opt/homebrew/bin/jq`, `/usr/local/bin/jq`, `/usr/bin/jq`, then `PATH` |
 | `BREW_UPDATER_NOTIFIER_BIN` | `/opt/homebrew/bin/terminal-notifier`, `/usr/local/bin/terminal-notifier`, then `PATH` |
-| `BREW_UPDATER_RUNNER_BIN` | `$HOME/.local/bin/brew-update-run` |
+| `BREW_UPDATER_RUNNER_BIN` | resolved: `$HOME/.local/bin/brew-update-run`, then the directory holding `brew` (a tap links both into the same bin directory) |
 | `BREW_UPDATER_LOCK` | `$STATE_DIR/lock.d` |
 
 ## Out of scope
