@@ -180,10 +180,11 @@ rendered=${rendered//@@LOG@@/$(xml_escape "$LOG_DIR")}
 rendered=${rendered//@@TIME_H@@/$TIME_H}
 rendered=${rendered//@@TIME_M@@/$TIME_M}
 
-# The checker resolves the click target from BREW_UPDATER_RUNNER_BIN, falling
-# back to ~/.local/bin. A tap puts the runner in opt/<formula>/bin, so the agent
-# has to carry the path explicitly. The default layout needs no entry: the
-# checker's own default already points at the symlink.
+# The checker resolves the click target itself: BREW_UPDATER_RUNNER_BIN, then
+# ~/.local/bin, then the directory that holds brew. A tap still gets an explicit
+# entry, because brew may not have linked the runner (a --no-link install) and
+# opt/<formula>/bin is the path that survives an upgrade. The default layout
+# needs no entry: the checker finds the ~/.local/bin symlink on its own.
 if [[ -n $BIN_DIR_OVERRIDE ]]; then
 	environment=$(
 		print -r -- '	<key>EnvironmentVariables</key>'
@@ -192,6 +193,10 @@ if [[ -n $BIN_DIR_OVERRIDE ]]; then
 		print -r -- "		<string>$(xml_escape "$BIN_DIR/brew-update-run")</string>"
 		print -r -- '	</dict>'
 	)
+	# Command substitution strips the trailing newline, but the token below sits
+	# on its own line. Put it back, or the closing </dict> shares a line with the
+	# next key.
+	environment+=$'\n'
 else
 	environment=''
 fi
